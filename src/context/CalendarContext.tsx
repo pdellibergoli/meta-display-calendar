@@ -38,7 +38,11 @@ import {
   storeRefreshToken,
   storeToken,
 } from '../services/googleCalendar';
-import { pollPairingCode, refreshGoogleAccessToken } from '../services/pairingService';
+import {
+  getServerOAuthCapabilities,
+  pollPairingCode,
+  refreshGoogleAccessToken,
+} from '../services/pairingService';
 import { addDays, addMonths, startOfDay } from '../utils/dateUtils';
 
 export interface SmartphonePairingResult {
@@ -272,6 +276,16 @@ export const CalendarProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     },
     [calendars, mode, refreshToken, resolveValidToken, selectedCalendarIds]
   );
+
+  // Auto-hydrate public Google Client ID from Vercel server env (supports GOOGLE_CLIENT_ID without VITE_ prefix)
+  useEffect(() => {
+    if (clientId) return;
+    void getServerOAuthCapabilities().then((caps) => {
+      if (caps.clientId) {
+        setClientIdState(caps.clientId);
+      }
+    });
+  }, [clientId]);
 
   // Initial load:
   // 1) If glasses scanned a QR code (?claim=XXXXXX), claim the one-time session immediately!

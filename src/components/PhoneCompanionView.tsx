@@ -106,6 +106,9 @@ export const PhoneCompanionView: React.FC = () => {
       const caps = await getServerOAuthCapabilities();
       if (!active) return;
       setServerOAuthEnabled(caps.serverOAuthEnabled);
+      if (caps.clientId && !getSavedClientId()) {
+        setClientIdState(caps.clientId);
+      }
 
       const authCode = consumeOAuthCodeFromQuery();
       if (authCode) {

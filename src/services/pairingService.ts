@@ -18,6 +18,7 @@ export interface PairingPollResult {
 export interface ServerOAuthCapabilities {
   clientIdConfigured: boolean;
   serverOAuthEnabled: boolean;
+  clientId?: string;
 }
 
 export async function createPairingCode(): Promise<CreatedPairingCode> {

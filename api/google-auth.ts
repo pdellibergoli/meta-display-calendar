@@ -48,6 +48,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     res.status(200).json({
       clientIdConfigured: Boolean(clientId),
       serverOAuthEnabled: Boolean(clientId && clientSecret),
+      clientId: clientId || undefined,
     });
     return;
   }
