@@ -553,6 +553,12 @@ body,
   padding: 4px 2px;
 }
 
+.phone-header-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
 .phone-badge {
   display: inline-flex;
   align-items: center;

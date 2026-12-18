@@ -40,8 +40,14 @@ export const DeviceSimulatorFrame: React.FC<DeviceSimulatorFrameProps> = ({ chil
     <div className="sim-shell">
       <div className="sim-top-bar">
         <div className="sim-brand">
-          <span className="sim-led" />
-          <span className="sim-brand-title">Meta Ray-Ban Display</span>
+          <img
+            src="/icons/icon-meta.svg"
+            alt="Calendario"
+            width={26}
+            height={26}
+            style={{ borderRadius: 7, display: 'block' }}
+          />
+          <span className="sim-brand-title">Calendario • Meta Ray-Ban Display</span>
           <span className="sim-badge">600 × 600 HUD</span>
         </div>
 

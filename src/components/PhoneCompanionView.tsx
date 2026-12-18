@@ -325,9 +325,18 @@ export const PhoneCompanionView: React.FC = () => {
     <div className="phone-shell">
       <div className="phone-container">
         <header className="phone-header">
-          <div className="phone-badge">
-            <span className="sim-led" />
-            <span>Meta Ray-Ban Display • Companion</span>
+          <div className="phone-header-top">
+            <img
+              src="/icons/icon-meta.svg"
+              alt="Calendario Meta Display"
+              width={48}
+              height={48}
+              style={{ borderRadius: 13, display: 'block', flexShrink: 0 }}
+            />
+            <div className="phone-badge">
+              <span className="sim-led" />
+              <span>Meta Ray-Ban Display • Companion</span>
+            </div>
           </div>
           <h1>Collega Google Calendar</h1>
           <p>
