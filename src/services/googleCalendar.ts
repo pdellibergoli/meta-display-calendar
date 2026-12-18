@@ -12,6 +12,7 @@ const STORAGE_KEYS = {
   CLIENT_ID: 'mrbd_cal_google_client_id',
   ACCESS_TOKEN: 'mrbd_cal_google_token',
   TOKEN_EXPIRY: 'mrbd_cal_google_token_expiry',
+  REFRESH_TOKEN: 'mrbd_cal_google_refresh_token',
   SELECTED_CALS: 'mrbd_cal_selected_ids',
   SYNC_MODE: 'mrbd_cal_sync_mode',
 } as const;
@@ -80,6 +81,49 @@ export function storeToken(accessToken: string, expiresInSeconds = 3600): void {
 export function clearStoredToken(): void {
   localStorage.removeItem(STORAGE_KEYS.ACCESS_TOKEN);
   localStorage.removeItem(STORAGE_KEYS.TOKEN_EXPIRY);
+}
+
+export function getStoredRefreshToken(): string | null {
+  return localStorage.getItem(STORAGE_KEYS.REFRESH_TOKEN)?.trim() || null;
+}
+
+export function storeRefreshToken(refreshToken: string | undefined): void {
+  if (refreshToken && refreshToken.trim()) {
+    localStorage.setItem(STORAGE_KEYS.REFRESH_TOKEN, refreshToken.trim());
+  }
+}
+
+export function clearStoredRefreshToken(): void {
+  localStorage.removeItem(STORAGE_KEYS.REFRESH_TOKEN);
+}
+
+export function buildGoogleAuthCodeUrl(clientId: string, redirectUri: string, state?: string): string {
+  const url = new URL('https://accounts.google.com/o/oauth2/v2/auth');
+  url.searchParams.set('client_id', clientId.trim());
+  url.searchParams.set('redirect_uri', redirectUri);
+  url.searchParams.set('response_type', 'code');
+  url.searchParams.set('scope', OAUTH_SCOPES);
+  url.searchParams.set('access_type', 'offline');
+  url.searchParams.set('prompt', 'consent select_account');
+  url.searchParams.set('include_granted_scopes', 'true');
+  if (state) url.searchParams.set('state', state);
+  return url.toString();
+}
+
+export function consumeOAuthCodeFromQuery(): { code: string; state?: string } | null {
+  const params = new URLSearchParams(window.location.search);
+  const code = params.get('code');
+  if (!code) return null;
+  const state = params.get('state') || undefined;
+  params.delete('code');
+  params.delete('scope');
+  params.delete('authuser');
+  params.delete('prompt');
+  params.delete('state');
+  const nextQuery = params.toString();
+  const cleanUrl = `${window.location.pathname}${nextQuery ? `?${nextQuery}` : ''}${window.location.hash}`;
+  window.history.replaceState(null, document.title, cleanUrl);
+  return { code, state };
 }
 
 export function getStoredSelectedCalendarIds(mode: 'demo' | 'google'): string[] | null {
@@ -200,6 +244,7 @@ export function revokeGoogleAccess(token: string | null): void {
     }
   }
   clearStoredToken();
+  clearStoredRefreshToken();
 }
 
 export async function fetchGoogleUserProfile(accessToken: string): Promise<GoogleUserProfile | null> {

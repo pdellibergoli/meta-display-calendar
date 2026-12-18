@@ -13,10 +13,24 @@ import { WeekView } from './components/WeekView';
 import { MonthView } from './components/MonthView';
 import { CalendarsView } from './components/CalendarsView';
 import { EventDetailModal } from './components/EventDetailModal';
+import { GlassesPairingModal } from './components/GlassesPairingModal';
 import { DeviceSimulatorFrame } from './components/DeviceSimulatorFrame';
+import { PhoneCompanionView } from './components/PhoneCompanionView';
+
+function isPhoneCompanionRoute(): boolean {
+  const path = window.location.pathname.replace(/\/+$/, '');
+  const params = new URLSearchParams(window.location.search);
+  return (
+    path === '/phone' ||
+    path === '/companion' ||
+    params.get('companion') === '1' ||
+    params.has('pair')
+  );
+}
 
 const CalendarShell: React.FC = () => {
-  const { activeTab, setActiveTab, isLoading, selectedEvent } = useCalendar();
+  const { activeTab, setActiveTab, isLoading, selectedEvent, isPairingModalOpen } = useCalendar();
+  const hasModalOpen = Boolean(selectedEvent) || isPairingModalOpen;
 
   const navItems = useMemo<SubNavigationItem[]>(
     () => [
@@ -48,8 +62,8 @@ const CalendarShell: React.FC = () => {
         currentPageIndex={activeTab}
         onPageChange={(newIdx) => setActiveTab(newIdx)}
         homeIndex={0}
-        useBackButtonForHome={!selectedEvent}
-        navigationLocked={Boolean(selectedEvent)}
+        useBackButtonForHome={!hasModalOpen}
+        navigationLocked={hasModalOpen}
         enableTopPadding
         ariaLabel="Navigazione calendario"
       >
@@ -60,11 +74,16 @@ const CalendarShell: React.FC = () => {
       </SubNavigationPager>
 
       <EventDetailModal />
+      <GlassesPairingModal />
     </div>
   );
 };
 
 export const App: React.FC = () => {
+  if (isPhoneCompanionRoute()) {
+    return <PhoneCompanionView />;
+  }
+
   return (
     <DeviceSimulatorFrame>
       <MRBDApp>

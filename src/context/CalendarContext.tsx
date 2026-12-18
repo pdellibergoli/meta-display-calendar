@@ -26,6 +26,7 @@ import {
   fetchGoogleEvents,
   fetchGoogleUserProfile,
   getSavedClientId,
+  getStoredRefreshToken,
   getStoredSelectedCalendarIds,
   getStoredSyncMode,
   getStoredToken,
@@ -34,12 +35,24 @@ import {
   saveClientId,
   saveSelectedCalendarIds,
   saveSyncMode,
+  storeRefreshToken,
+  storeToken,
 } from '../services/googleCalendar';
+import { refreshGoogleAccessToken } from '../services/pairingService';
 import { addDays, addMonths, startOfDay } from '../utils/dateUtils';
+
+export interface SmartphonePairingResult {
+  accessToken: string;
+  expiresIn?: number;
+  refreshToken?: string;
+  selectedCalendarIds?: string[];
+  userEmail?: string;
+}
 
 interface CalendarContextValue {
   mode: SyncMode;
   isGoogleConnected: boolean;
+  hasRefreshToken: boolean;
   userProfile: GoogleUserProfile | null;
   clientId: string;
   setClientId: (id: string) => void;
@@ -61,6 +74,9 @@ interface CalendarContextValue {
   openDayView: (date: Date) => void;
   selectedEvent: CalendarEvent | null;
   setSelectedEvent: (event: CalendarEvent | null) => void;
+  isPairingModalOpen: boolean;
+  setIsPairingModalOpen: (open: boolean) => void;
+  completeSmartphonePairing: (payload: SmartphonePairingResult) => Promise<void>;
   toggleCalendar: (calendarId: string) => void;
   selectOnlyCalendar: (calendarId: string) => void;
   selectAllCalendars: () => void;
@@ -79,9 +95,10 @@ export const CalendarProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     if (redirected) return redirected.accessToken;
     return getStoredToken();
   });
+  const [refreshToken, setRefreshToken] = useState<string | null>(() => getStoredRefreshToken());
 
   const [mode, setMode] = useState<SyncMode>(() => {
-    if (getStoredToken()) return 'google';
+    if (getStoredToken() || getStoredRefreshToken()) return 'google';
     return getStoredSyncMode() === 'google' && getStoredToken() ? 'google' : 'demo';
   });
 
@@ -104,6 +121,7 @@ export const CalendarProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     return Number.isInteger(t) && t >= 0 && t <= 3 ? t : 0;
   });
   const [selectedEvent, setSelectedEvent] = useState<CalendarEvent | null>(null);
+  const [isPairingModalOpen, setIsPairingModalOpen] = useState<boolean>(false);
 
   const fetchedRangeKeyRef = useRef<string>('');
 
@@ -137,45 +155,108 @@ export const CalendarProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     setActiveTab(0);
   }, []);
 
+  /** Ensures we have a fresh access token, silently refreshing via Vercel API if needed. */
+  const resolveValidToken = useCallback(
+    async (explicitToken?: string | null): Promise<string | null> => {
+      if (explicitToken) return explicitToken;
+      const stored = getStoredToken();
+      if (stored) return stored;
+
+      const currentRefresh = refreshToken || getStoredRefreshToken();
+      if (!currentRefresh) return null;
+
+      try {
+        const refreshed = await refreshGoogleAccessToken(currentRefresh);
+        storeToken(refreshed.accessToken, refreshed.expiresIn);
+        setAccessToken(refreshed.accessToken);
+        return refreshed.accessToken;
+      } catch {
+        return null;
+      }
+    },
+    [refreshToken]
+  );
+
   const loadGoogleData = useCallback(
-    async (token: string, anchorDate: Date, forceRefreshCalendars = false) => {
+    async (
+      tokenInput: string | null,
+      anchorDate: Date,
+      forceRefreshCalendars = false,
+      preferredCalendarIds?: string[]
+    ) => {
       setIsLoading(true);
       setError(null);
       try {
-        let activeCals = calendars;
-        let activeSelectedIds = selectedCalendarIds;
-
-        if (forceRefreshCalendars || mode !== 'google' || calendars === DEMO_CALENDARS) {
-          const [fetchedCals, profile] = await Promise.all([
-            fetchGoogleCalendars(token),
-            fetchGoogleUserProfile(token),
-          ]);
-          activeCals = fetchedCals;
-          setCalendars(fetchedCals);
-          if (profile) setUserProfile(profile);
-
-          const savedIds = getStoredSelectedCalendarIds('google');
-          const validSaved = savedIds?.filter((id) => fetchedCals.some((c) => c.id === id));
-          if (validSaved && validSaved.length > 0) {
-            activeSelectedIds = validSaved;
-          } else {
-            const primary = fetchedCals.find((c) => c.primary);
-            activeSelectedIds = primary
-              ? [primary.id]
-              : fetchedCals.slice(0, 3).map((c) => c.id);
-          }
-          setSelectedCalendarIds(activeSelectedIds);
-          saveSelectedCalendarIds('google', activeSelectedIds);
+        let token = await resolveValidToken(tokenInput);
+        if (!token) {
+          throw new Error('Sessione Google scaduta. Ricollega da Smartphone.');
         }
 
-        const timeMin = addDays(anchorDate, -45);
-        const timeMax = addDays(anchorDate, 60);
-        const calsToFetch = activeCals.filter((c) => activeSelectedIds.includes(c.id));
+        const runFetch = async (activeToken: string) => {
+          let activeCals = calendars;
+          let activeSelectedIds = preferredCalendarIds ?? selectedCalendarIds;
 
-        const fetchedEvents = await fetchGoogleEvents(token, calsToFetch, timeMin, timeMax);
-        setGoogleEvents(fetchedEvents);
-        setLastSyncedAt(new Date());
-        fetchedRangeKeyRef.current = `${anchorDate.getFullYear()}-${anchorDate.getMonth()}|${activeSelectedIds.join(',')}`;
+          if (
+            forceRefreshCalendars ||
+            mode !== 'google' ||
+            calendars === DEMO_CALENDARS ||
+            Boolean(preferredCalendarIds)
+          ) {
+            const [fetchedCals, profile] = await Promise.all([
+              fetchGoogleCalendars(activeToken),
+              fetchGoogleUserProfile(activeToken),
+            ]);
+            activeCals = fetchedCals;
+            setCalendars(fetchedCals);
+            if (profile) setUserProfile(profile);
+
+            const savedIds =
+              preferredCalendarIds && preferredCalendarIds.length > 0
+                ? preferredCalendarIds
+                : getStoredSelectedCalendarIds('google');
+            const validSaved = savedIds?.filter((id) => fetchedCals.some((c) => c.id === id));
+            if (validSaved && validSaved.length > 0) {
+              activeSelectedIds = validSaved;
+            } else {
+              const primary = fetchedCals.find((c) => c.primary);
+              activeSelectedIds = primary
+                ? [primary.id]
+                : fetchedCals.slice(0, 3).map((c) => c.id);
+            }
+            setSelectedCalendarIds(activeSelectedIds);
+            saveSelectedCalendarIds('google', activeSelectedIds);
+          }
+
+          const timeMin = addDays(anchorDate, -45);
+          const timeMax = addDays(anchorDate, 60);
+          const calsToFetch = activeCals.filter((c) => activeSelectedIds.includes(c.id));
+
+          const fetchedEvents = await fetchGoogleEvents(
+            activeToken,
+            calsToFetch,
+            timeMin,
+            timeMax
+          );
+          setGoogleEvents(fetchedEvents);
+          setLastSyncedAt(new Date());
+          fetchedRangeKeyRef.current = `${anchorDate.getFullYear()}-${anchorDate.getMonth()}|${activeSelectedIds.join(',')}`;
+        };
+
+        try {
+          await runFetch(token);
+        } catch (firstErr) {
+          const msg = firstErr instanceof Error ? firstErr.message : '';
+          const rt = refreshToken || getStoredRefreshToken();
+          if (msg.includes('scaduta') && rt) {
+            const refreshed = await refreshGoogleAccessToken(rt);
+            storeToken(refreshed.accessToken, refreshed.expiresIn);
+            setAccessToken(refreshed.accessToken);
+            token = refreshed.accessToken;
+            await runFetch(token);
+          } else {
+            throw firstErr;
+          }
+        }
       } catch (err) {
         const message = err instanceof Error ? err.message : 'Errore di sincronizzazione';
         setError(message);
@@ -189,12 +270,12 @@ export const CalendarProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         setIsLoading(false);
       }
     },
-    [calendars, mode, selectedCalendarIds]
+    [calendars, mode, refreshToken, resolveValidToken, selectedCalendarIds]
   );
 
-  // Initial load if returning from OAuth redirect or having a valid token
+  // Initial load if returning from OAuth redirect, having a valid token, or having a refresh token
   useEffect(() => {
-    if (accessToken && mode === 'google') {
+    if ((accessToken || refreshToken) && mode === 'google') {
       void loadGoogleData(accessToken, selectedDate, true);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -202,19 +283,57 @@ export const CalendarProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
   // Re-fetch when selected month or chosen Google calendars change
   useEffect(() => {
-    if (mode !== 'google' || !accessToken) return;
+    if (mode !== 'google' || (!accessToken && !refreshToken)) return;
     if (calendars === DEMO_CALENDARS) return;
 
     const rangeKey = `${selectedDate.getFullYear()}-${selectedDate.getMonth()}|${selectedCalendarIds.join(',')}`;
     if (rangeKey === fetchedRangeKeyRef.current) return;
 
     void loadGoogleData(accessToken, selectedDate, false);
-  }, [mode, accessToken, selectedDate, selectedCalendarIds, calendars, loadGoogleData]);
+  }, [mode, accessToken, refreshToken, selectedDate, selectedCalendarIds, calendars, loadGoogleData]);
+
+  const completeSmartphonePairing = useCallback(
+    async (payload: SmartphonePairingResult) => {
+      storeToken(payload.accessToken, payload.expiresIn ?? 3600);
+      setAccessToken(payload.accessToken);
+
+      if (payload.refreshToken) {
+        storeRefreshToken(payload.refreshToken);
+        setRefreshToken(payload.refreshToken);
+      }
+
+      if (payload.userEmail) {
+        setUserProfile({ email: payload.userEmail });
+      }
+
+      if (payload.selectedCalendarIds && payload.selectedCalendarIds.length > 0) {
+        saveSelectedCalendarIds('google', payload.selectedCalendarIds);
+      }
+
+      setMode('google');
+      saveSyncMode('google');
+      setIsPairingModalOpen(false);
+      fetchedRangeKeyRef.current = '';
+
+      await loadGoogleData(
+        payload.accessToken,
+        selectedDate,
+        true,
+        payload.selectedCalendarIds
+      );
+      Toast.show(
+        'Collegato da Smartphone',
+        payload.refreshToken ? 'Sessione permanente attiva' : 'Google Calendar sincronizzato',
+        calendarBadgeCheckFilled
+      );
+    },
+    [loadGoogleData, selectedDate]
+  );
 
   const connectGoogle = useCallback(
     async (useRedirect = false) => {
       if (!clientId.trim()) {
-        setError('Inserisci il tuo Google OAuth Client ID qui sotto per connetterti.');
+        setError('Inserisci il Google OAuth Client ID o usa "Da Smartphone".');
         Toast.show('Client ID Google mancante', 'Configuralo nei Calendari', circleInfoOutline);
         return;
       }
@@ -240,6 +359,7 @@ export const CalendarProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const disconnectGoogle = useCallback(() => {
     revokeGoogleAccess(accessToken);
     setAccessToken(null);
+    setRefreshToken(null);
     setUserProfile(null);
     setGoogleEvents([]);
     setMode('demo');
@@ -264,7 +384,7 @@ export const CalendarProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   }, []);
 
   const syncNow = useCallback(async () => {
-    if (mode === 'google' && accessToken) {
+    if (mode === 'google' && (accessToken || refreshToken)) {
       fetchedRangeKeyRef.current = '';
       await loadGoogleData(accessToken, selectedDate, true);
       Toast.show('Calendari sincronizzati', undefined, arrowsSyncCloudOutline);
@@ -272,7 +392,7 @@ export const CalendarProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       setLastSyncedAt(new Date());
       Toast.show('Agenda Demo aggiornata', undefined, arrowsSyncCloudOutline);
     }
-  }, [mode, accessToken, loadGoogleData, selectedDate]);
+  }, [mode, accessToken, refreshToken, loadGoogleData, selectedDate]);
 
   const toggleCalendar = useCallback(
     (calendarId: string) => {
@@ -332,7 +452,8 @@ export const CalendarProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const value = useMemo<CalendarContextValue>(
     () => ({
       mode,
-      isGoogleConnected: mode === 'google' && Boolean(accessToken),
+      isGoogleConnected: mode === 'google' && Boolean(accessToken || refreshToken),
+      hasRefreshToken: Boolean(refreshToken),
       userProfile,
       clientId,
       setClientId,
@@ -354,6 +475,9 @@ export const CalendarProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       openDayView,
       selectedEvent,
       setSelectedEvent,
+      isPairingModalOpen,
+      setIsPairingModalOpen,
+      completeSmartphonePairing,
       toggleCalendar,
       selectOnlyCalendar,
       selectAllCalendars,
@@ -365,6 +489,7 @@ export const CalendarProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     [
       mode,
       accessToken,
+      refreshToken,
       userProfile,
       clientId,
       setClientId,
@@ -384,6 +509,8 @@ export const CalendarProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       activeTab,
       openDayView,
       selectedEvent,
+      isPairingModalOpen,
+      completeSmartphonePairing,
       toggleCalendar,
       selectOnlyCalendar,
       selectAllCalendars,

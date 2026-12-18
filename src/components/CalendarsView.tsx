@@ -27,6 +27,7 @@ import {
   circleCheckFilled,
   circleInfoOutline,
   keyOutline,
+  phoneBadgeArrowRightFilled,
 } from '@wearables-ui-toolkit/icons';
 import { useCalendar } from '../context/CalendarContext';
 import { formatTime } from '../utils/dateUtils';
@@ -38,6 +39,7 @@ export const CalendarsView: React.FC = () => {
   const {
     mode,
     isGoogleConnected,
+    hasRefreshToken,
     userProfile,
     clientId,
     setClientId,
@@ -47,6 +49,7 @@ export const CalendarsView: React.FC = () => {
     isLoading,
     error,
     lastSyncedAt,
+    setIsPairingModalOpen,
     toggleCalendar,
     selectOnlyCalendar,
     selectAllCalendars,
@@ -106,8 +109,9 @@ export const CalendarsView: React.FC = () => {
 
           {lastSyncedAt && (
             <TextView textStyle={TextStyle.META3} textColor={TextColor.PLACEHOLDER}>
-              Ultimo aggiornamento: {formatTime(lastSyncedAt)} • {selectedCalendarIds.length} di{' '}
-              {calendars.length} calendari attivi
+              Aggiornato {formatTime(lastSyncedAt)} • {selectedCalendarIds.length}/
+              {calendars.length} calendari
+              {isGoogleConnected && hasRefreshToken ? ' • Auto-rinnovo' : ''}
             </TextView>
           )}
 
@@ -142,25 +146,24 @@ export const CalendarsView: React.FC = () => {
           ) : (
             <>
               <Button
-                title="Connetti Google"
+                title="Da Smartphone"
                 alwaysShowText
-                icon={arrowLoginOutline}
+                icon={phoneBadgeArrowRightFilled}
                 iconTintColor={IconTintColor.ACCENT}
+                onClick={() => setIsPairingModalOpen(true)}
+              />
+              <Button
+                title={clientId.trim() ? 'Login diretto' : 'Client ID'}
+                alwaysShowText
+                icon={clientId.trim() ? arrowLoginOutline : keyOutline}
                 showLoader={isLoading}
                 onClick={() => {
                   if (!clientId.trim()) {
-                    setShowClientIdEditor(true);
+                    setDraftClientId(clientId);
+                    setShowClientIdEditor((prev) => !prev);
+                  } else {
+                    void connectGoogle(false);
                   }
-                  void connectGoogle(false);
-                }}
-              />
-              <Button
-                title="Client ID"
-                alwaysShowText
-                icon={keyOutline}
-                onClick={() => {
-                  setDraftClientId(clientId);
-                  setShowClientIdEditor((prev) => !prev);
                 }}
               />
             </>

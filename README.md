@@ -1,17 +1,38 @@
 # Calendario per Meta Ray-Ban Display
 
-Web app nativa per gli occhiali **Meta Ray-Ban Display (600×600 HUD additivo)** costruita con il design system ufficiale di Meta (`@wearables-ui-toolkit/mrbd` e `@wearables-ui-toolkit/icons`), completa di sincronizzazione **Google Calendar** con selezione multi-calendario.
+Web app nativa per gli occhiali **Meta Ray-Ban Display (600×600 HUD additivo)** costruita con il design system ufficiale di Meta (`@wearables-ui-toolkit/mrbd` e `@wearables-ui-toolkit/icons`), completa di sincronizzazione **Google Calendar**, selezione multi-calendario e **collegamento rapido da Smartphone**.
 
 ## Funzionalità principali
 
-- **Interfaccia ufficiale Meta Ray-Ban Display**: utilizza `App`, `SubNavigationPager`, `ListItem`, `Button`, `Modal`, `Toast`, `Chip`, `VerticalList`, materiali squircle e navigazione direzionale (Neural Band / touchpad / frecce tastiera).
+- **Interfaccia ufficiale Meta Ray-Ban Display**: utilizza `App`, `SubNavigationPager`, `VerticalList`, `ListItem` (con `Switch`), `Container` + `MaterialLibrary`, `Button`, `Chip`, `Modal`, `Toast` e `useBackNavigation`.
 - **Vista Giornaliera (`Giorno`)**: barra navigazione giorno, card **In corso / Prossimo impegno** in evidenza con conto alla rovescia live e lista cronologica degli appuntamenti con colore del calendario e icona Google Meet.
 - **Vista Settimanale (`Settimana`)**: fascia 7 giorni (Lun–Dom) con indicatori colorati per calendario e anteprima immediata degli impegni del giorno focalizzato.
 - **Vista Mensile (`Mese`)**: griglia mensile ad alto contrasto studiata per il display additivo 600×600, con indicatori colorati e barra di anteprima del giorno selezionato (premi `Enter` per aprire il giorno).
-- **Sincronizzazione Google Calendar + Selezione Calendari (`Calendari`)**:
-  - Legge tutti i calendari presenti nel tuo profilo Google (`calendarList.list`).
-  - Permette di attivare/disattivare singolarmente ogni calendario (Personale, Lavoro, Famiglia, condivisi, ecc.) tramite gli switch nativi, oppure scegliere **Tutti** o **Solo principale**.
-  - Include una **Modalità Demo** attiva subito all'avvio per testare tutte le viste prima ancora di configurare Google OAuth.
+- **Collegamento rapido da Smartphone (`/phone`)**:
+  - Sugli occhiali vai in **Calendari → Da Smartphone**: compare un codice grande di 6 caratteri (es. `K4M-82P`).
+  - Sul telefono apri `https://tua-app.vercel.app/phone`, fai **Accedi con Google** in 1 tap, scegli comodamente quali calendari del tuo profilo mostrare e inserisci il codice.
+  - Gli occhiali ricevono subito accesso e calendari scelti e si sincronizzano automaticamente (con **rinnovo automatico permanente** quando `GOOGLE_CLIENT_SECRET` è impostato su Vercel).
+
+## Deploy su Vercel (con supporto multi-utente)
+
+Le credenziali OAuth su Vercel identificano **l'app** presso Google, non un singolo account: chiunque apra l'app può accedere con il **proprio** account Google e scegliere i propri calendari.
+
+### 1. Configura Google Cloud Console
+1. Apri [Google Cloud Console](https://console.cloud.google.com/apis/credentials) e abilita **Google Calendar API**.
+2. Configura la **Schermata consenso OAuth**:
+   - In stato **Test** possono accedere fino a 100 email aggiunte in *Utenti di test*.
+   - Per aprirla pubblicamente a chiunque, pubblica l'app in stato **In produzione**.
+3. Crea un **ID client OAuth** di tipo **Applicazione web** e aggiungi:
+   - **Origini JavaScript autorizzate**: `https://tua-app.vercel.app` (e `http://localhost:5173` per test locali)
+   - **URI di reindirizzamento autorizzati**: `https://tua-app.vercel.app/phone` e `https://tua-app.vercel.app/` (più `http://localhost:5173/phone` per test locali)
+
+### 2. Configura Vercel
+1. Importa questo repository su Vercel (framework preset: **Vite**).
+2. Nella scheda **Settings → Environment Variables** aggiungi:
+   - `VITE_GOOGLE_CLIENT_ID` = il tuo Client ID Google
+   - `GOOGLE_CLIENT_SECRET` = il tuo Client Secret Google *(consigliato: mantiene gli occhiali collegati permanentemente tramite Refresh Token)*
+3. Nella scheda **Storage** del progetto Vercel collega **Upstash Redis** (piano gratuito): Vercel inserirà in automatico `UPSTASH_REDIS_REST_URL` e `UPSTASH_REDIS_REST_TOKEN` per gestire i codici temporanei da 5 minuti tra smartphone e occhiali.
+4. Fai il redeploy e apri l'URL HTTPS sui tuoi **Meta Ray-Ban Display**!
 
 ## Avvio in locale
 
@@ -20,24 +41,5 @@ npm install
 npm run dev
 ```
 
-Apri `http://localhost:5173`. Su desktop l'app viene mostrata in una cornice simulatore **600×600** (con toggle *Sfondo Nero Additivo* / *Simulazione Lente AR*); sugli occhiali (o aggiungendo `?device=glasses`) si apre a tutto schermo senza cornice.
-
-## Configurazione Google Calendar (OAuth 2.0)
-
-1. Apri [Google Cloud Console](https://console.cloud.google.com/apis/credentials).
-2. Crea o seleziona un progetto e abilita **Google Calendar API**.
-3. Configura la **Schermata consenso OAuth** (aggiungi il tuo indirizzo Gmail tra gli *Utenti di test* se l'app è in modalità Test).
-4. Crea un **ID client OAuth** di tipo **Applicazione web** e aggiungi:
-   - **Origini JavaScript autorizzate**: `http://localhost:5173` (e il tuo URL HTTPS di deploy, es. Vercel/Cloudflare)
-   - **URI di reindirizzamento autorizzati**: `http://localhost:5173/` (e il tuo URL HTTPS di deploy)
-5. Copia il file `.env.example` in `.env` e inserisci il tuo Client ID:
-   ```env
-   VITE_GOOGLE_CLIENT_ID=xxxxx.apps.googleusercontent.com
-   ```
-   *(In alternativa puoi incollarlo direttamente dalla scheda **Calendari → Client ID** dentro l'app.)*
-
-## Deploy sugli occhiali Meta Ray-Ban Display
-
-1. Pubblica la build (`npm run build`, cartella `dist/`) su un URL pubblico **HTTPS** (es. Vercel, Netlify o Cloudflare Pages).
-2. Aggiungi l'URL HTTPS alle origini autorizzate nel tuo Google OAuth Client ID.
-3. Apri l'URL sugli occhiali tramite **Developer Mode** / QR code dal Meta Wearables Developer workflow.
+- Vista occhiali: `http://localhost:5173/` (aggiungi `?device=glasses` per il 600×600 a tutto schermo).
+- Companion smartphone: `http://localhost:5173/phone` (gli endpoint `/api/pair` e `/api/google-auth` funzionano anche in locale via Vite dev middleware).
