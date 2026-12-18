@@ -66,18 +66,20 @@ export const GlassesPairingModal: React.FC = () => {
     void startNewSession();
   }, [isPairingModalOpen, startNewSession]);
 
-  // Countdown timer
+  const isExpired = secondsLeft <= 0;
+
+  // Countdown timer (runs continuously without recreating the interval every second)
   useEffect(() => {
-    if (!isPairingModalOpen || !code || secondsLeft <= 0) return;
+    if (!isPairingModalOpen || !code || isExpired) return;
     const timer = window.setInterval(() => {
       setSecondsLeft((s) => Math.max(0, s - 1));
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [isPairingModalOpen, code, secondsLeft]);
+  }, [isPairingModalOpen, code, isExpired]);
 
-  // Poll /api/pair?code=... every 2.5 seconds until smartphone completes pairing
+  // Poll /api/pair?code=... every 2 seconds until smartphone completes pairing
   useEffect(() => {
-    if (!isPairingModalOpen || !code || secondsLeft <= 0) return;
+    if (!isPairingModalOpen || !code || isExpired) return;
 
     let cancelled = false;
     const poll = async () => {
@@ -106,13 +108,13 @@ export const GlassesPairingModal: React.FC = () => {
 
     const interval = window.setInterval(() => {
       void poll();
-    }, 2500);
+    }, 2000);
 
     return () => {
       cancelled = true;
       window.clearInterval(interval);
     };
-  }, [isPairingModalOpen, code, secondsLeft, completeSmartphonePairing]);
+  }, [isPairingModalOpen, code, isExpired, completeSmartphonePairing]);
 
   useBackNavigation(() => {
     if (isPairingModalOpen) {
