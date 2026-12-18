@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import QRCode from 'qrcode';
 import type { GoogleCalendarInfo, GoogleUserProfile } from '../types/calendar';
 import {
   buildGoogleAuthCodeUrl,
@@ -12,6 +13,7 @@ import {
 } from '../services/googleCalendar';
 import {
   completePairingOnServer,
+  createQrClaimSession,
   exchangeGoogleAuthCode,
   getServerOAuthCapabilities,
 } from '../services/pairingService';
@@ -43,10 +45,22 @@ export const PhoneCompanionView: React.FC = () => {
   const [calendars, setCalendars] = useState<GoogleCalendarInfo[]>([]);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
+  // QR Code (Phone -> Glasses scan) state
+  const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
+  const [qrClaimUrl, setQrClaimUrl] = useState<string | null>(null);
+  const [qrFormattedCode, setQrFormattedCode] = useState<string | null>(null);
+  const [qrSecondsLeft, setQrSecondsLeft] = useState<number>(0);
+  const [isGeneratingQr, setIsGeneratingQr] = useState<boolean>(false);
+  const [copiedNotice, setCopiedNotice] = useState<boolean>(false);
+
+  // Alternative 6-char code (Glasses -> Phone) state
   const [pairCode, setPairCode] = useState<string>(() => {
     const fromUrl = new URLSearchParams(window.location.search).get('pair') || '';
     return formatCodeInput(fromUrl);
   });
+  const [showManualCode, setShowManualCode] = useState<boolean>(() =>
+    Boolean(new URLSearchParams(window.location.search).get('pair'))
+  );
 
   const [isLoading, setIsLoading] = useState(false);
   const [isSending, setIsSending] = useState(false);
@@ -72,7 +86,11 @@ export const PhoneCompanionView: React.FC = () => {
 
       sessionStorage.setItem(
         PHONE_SESSION_STORAGE,
-        JSON.stringify({ accessToken: token, expiresIn: exp, refreshToken: rt } satisfies SavedPhoneDraft)
+        JSON.stringify({
+          accessToken: token,
+          expiresIn: exp,
+          refreshToken: rt,
+        } satisfies SavedPhoneDraft)
       );
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Errore caricamento calendari Google');
@@ -89,11 +107,11 @@ export const PhoneCompanionView: React.FC = () => {
       if (!active) return;
       setServerOAuthEnabled(caps.serverOAuthEnabled);
 
-      // 1. Check for OAuth Authorization Code (?code=...) from permanent login flow
       const authCode = consumeOAuthCodeFromQuery();
       if (authCode) {
         if (authCode.state) {
           setPairCode(formatCodeInput(authCode.state));
+          setShowManualCode(true);
         }
         setIsLoading(true);
         try {
@@ -114,14 +132,12 @@ export const PhoneCompanionView: React.FC = () => {
         return;
       }
 
-      // 2. Check for implicit token hash fallback (#access_token=...)
       const hashToken = consumeOAuthRedirectHash();
       if (hashToken) {
         await loadAccountAndCalendars(hashToken.accessToken, hashToken.expiresIn);
         return;
       }
 
-      // 3. Restore in-tab session if user refreshed the companion page
       try {
         const rawDraft = sessionStorage.getItem(PHONE_SESSION_STORAGE);
         if (rawDraft) {
@@ -144,6 +160,22 @@ export const PhoneCompanionView: React.FC = () => {
     };
   }, []);
 
+  // Countdown timer for active QR code
+  useEffect(() => {
+    if (qrSecondsLeft <= 0) return;
+    const id = window.setInterval(() => {
+      setQrSecondsLeft((s) => Math.max(0, s - 1));
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [qrSecondsLeft]);
+
+  const invalidateQr = () => {
+    setQrDataUrl(null);
+    setQrClaimUrl(null);
+    setQrFormattedCode(null);
+    setQrSecondsLeft(0);
+  };
+
   const handleGoogleLogin = async () => {
     setError(null);
     const activeClientId = clientId.trim();
@@ -155,7 +187,6 @@ export const PhoneCompanionView: React.FC = () => {
 
     saveClientId(activeClientId);
 
-    // Prefer permanent Authorization Code flow when GOOGLE_CLIENT_SECRET is set on Vercel
     if (serverOAuthEnabled) {
       const redirectUri = `${window.location.origin}/phone`;
       const cleanPairState = pairCode.replace(/[^A-Z0-9]/g, '');
@@ -164,7 +195,6 @@ export const PhoneCompanionView: React.FC = () => {
       return;
     }
 
-    // Fallback: Client-side Google Identity Services (works with only VITE_GOOGLE_CLIENT_ID)
     setIsLoading(true);
     try {
       const token = await requestGoogleAccessToken(activeClientId, { useRedirect: false });
@@ -176,9 +206,78 @@ export const PhoneCompanionView: React.FC = () => {
   };
 
   const toggleCal = (id: string) => {
+    invalidateQr();
     setSelectedIds((prev) =>
       prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
     );
+  };
+
+  const handleGenerateQr = async () => {
+    if (!accessToken) {
+      setError('Accedi prima con Google al Passo 1.');
+      return;
+    }
+    if (selectedIds.length === 0) {
+      setError('Seleziona almeno un calendario da mostrare sugli occhiali.');
+      return;
+    }
+
+    setIsGeneratingQr(true);
+    setError(null);
+    setCopiedNotice(false);
+    try {
+      const created = await createQrClaimSession({
+        accessToken,
+        expiresIn,
+        refreshToken,
+        selectedCalendarIds: selectedIds,
+        userEmail: userProfile?.email,
+      });
+
+      const claimUrl = `${window.location.origin}/?claim=${created.code}`;
+      const dataUrl = await QRCode.toDataURL(claimUrl, {
+        width: 320,
+        margin: 2,
+        errorCorrectionLevel: 'M',
+        color: {
+          dark: '#000000',
+          light: '#FFFFFF',
+        },
+      });
+
+      setQrClaimUrl(claimUrl);
+      setQrDataUrl(dataUrl);
+      setQrFormattedCode(created.formattedCode);
+      setQrSecondsLeft(created.expiresInSeconds);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Impossibile generare il QR Code');
+    } finally {
+      setIsGeneratingQr(false);
+    }
+  };
+
+  const handleCopyClaimLink = async () => {
+    if (!qrClaimUrl) return;
+    try {
+      await navigator.clipboard.writeText(qrClaimUrl);
+      setCopiedNotice(true);
+      window.setTimeout(() => setCopiedNotice(false), 2500);
+    } catch {
+      // Fallback ignored
+    }
+  };
+
+  const handleShareClaimLink = async () => {
+    if (!qrClaimUrl || !navigator.share) return;
+    try {
+      await navigator.share({
+        title: 'Calendario Meta Ray-Ban Display',
+        text: 'Apri questo link sui tuoi Meta Ray-Ban Display per collegare Google Calendar:',
+        url: qrClaimUrl,
+      });
+    } catch {
+      // User cancelled share sheet
+    }
   };
 
   const handleSendToGlasses = async (e: React.FormEvent) => {
@@ -216,6 +315,9 @@ export const PhoneCompanionView: React.FC = () => {
     }
   };
 
+  const qrMins = Math.floor(qrSecondsLeft / 60);
+  const qrSecs = String(qrSecondsLeft % 60).padStart(2, '0');
+
   return (
     <div className="phone-shell">
       <div className="phone-container">
@@ -226,7 +328,8 @@ export const PhoneCompanionView: React.FC = () => {
           </div>
           <h1>Collega Google Calendar</h1>
           <p>
-            Accedi con Google dal telefono, scegli i tuoi calendari e inviali subito agli occhiali.
+            Accedi con Google sul telefono, scegli i calendari e genera il{' '}
+            <strong>QR Code</strong> da inquadrare con gli occhiali.
           </p>
         </header>
 
@@ -287,6 +390,7 @@ export const PhoneCompanionView: React.FC = () => {
                     className="phone-btn ghost"
                     onClick={() => {
                       sessionStorage.removeItem(PHONE_SESSION_STORAGE);
+                      invalidateQr();
                       setAccessToken(null);
                       setRefreshToken(undefined);
                       setCalendars([]);
@@ -354,7 +458,10 @@ export const PhoneCompanionView: React.FC = () => {
                     <button
                       type="button"
                       className="phone-chip-btn"
-                      onClick={() => setSelectedIds(calendars.map((c) => c.id))}
+                      onClick={() => {
+                        invalidateQr();
+                        setSelectedIds(calendars.map((c) => c.id));
+                      }}
                     >
                       Tutti
                     </button>
@@ -363,7 +470,10 @@ export const PhoneCompanionView: React.FC = () => {
                       className="phone-chip-btn"
                       onClick={() => {
                         const primary = calendars.find((c) => c.primary) ?? calendars[0];
-                        if (primary) setSelectedIds([primary.id]);
+                        if (primary) {
+                          invalidateQr();
+                          setSelectedIds([primary.id]);
+                        }
                       }}
                     >
                       Principale
@@ -403,41 +513,125 @@ export const PhoneCompanionView: React.FC = () => {
               </section>
             )}
 
-            {/* STEP 3: Enter 6-char code shown on glasses */}
-            <form className="phone-card" onSubmit={(e) => void handleSendToGlasses(e)}>
+            {/* STEP 3: Generate QR Code for Glasses to scan */}
+            <section className="phone-card">
               <div className="phone-step-title">
-                <span className="phone-step-num">{accessToken ? '3' : '2'}</span>
+                <span className={`phone-step-num ${qrDataUrl ? 'is-done' : ''}`}>
+                  {accessToken ? '3' : '2'}
+                </span>
                 <div>
-                  <h2>Codice sugli occhiali</h2>
+                  <h2>QR Code per gli occhiali</h2>
                   <span className="phone-muted">
-                    Apri Calendari → Da Smartphone sugli occhiali
+                    Inquadra il QR con i Meta Ray-Ban Display per aprire il calendario già connesso
                   </span>
                 </div>
               </div>
 
-              <input
-                type="text"
-                inputMode="text"
-                autoCapitalize="characters"
-                autoCorrect="off"
-                spellCheck={false}
-                size={8}
-                maxLength={7}
-                value={pairCode}
-                onChange={(e) => setPairCode(formatCodeInput(e.target.value))}
-                placeholder="K4M-82P"
-                className="phone-code-input"
-                aria-label="Codice di 6 caratteri mostrato sugli occhiali"
-              />
+              {qrDataUrl && qrSecondsLeft > 0 ? (
+                <div className="phone-qr-panel">
+                  <div className="phone-qr-frame">
+                    <img
+                      src={qrDataUrl}
+                      alt="QR Code per collegare i Meta Ray-Ban Display"
+                      className="phone-qr-img"
+                    />
+                  </div>
 
+                  <div className="phone-qr-meta">
+                    <span className="phone-qr-pill">
+                      Codice {qrFormattedCode} • scade tra {qrMins}:{qrSecs}
+                    </span>
+                    <span className="phone-muted">
+                      Link monouso sicuro: il token Google non è nell&apos;URL
+                    </span>
+                  </div>
+
+                  <div className="phone-qr-actions">
+                    <button
+                      type="button"
+                      className="phone-btn secondary"
+                      onClick={() => void handleCopyClaimLink()}
+                    >
+                      {copiedNotice ? 'Link copiato ✓' : 'Copia link'}
+                    </button>
+                    {typeof navigator !== 'undefined' && 'share' in navigator && (
+                      <button
+                        type="button"
+                        className="phone-btn secondary"
+                        onClick={() => void handleShareClaimLink()}
+                      >
+                        Condividi
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="phone-btn ghost"
+                      disabled={isGeneratingQr}
+                      onClick={() => void handleGenerateQr()}
+                    >
+                      Rigenera
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  className="phone-btn primary"
+                  disabled={!accessToken || isGeneratingQr || selectedIds.length === 0}
+                  onClick={() => void handleGenerateQr()}
+                >
+                  {isGeneratingQr
+                    ? 'Generazione QR Code...'
+                    : qrDataUrl && qrSecondsLeft === 0
+                      ? 'QR scaduto — Genera nuovo QR Code'
+                      : 'Genera QR Code per gli occhiali'}
+                </button>
+              )}
+
+              {/* Optional alternative: manual 6-char code if glasses already show one */}
               <button
-                type="submit"
-                className="phone-btn primary"
-                disabled={isSending || !accessToken || pairCode.replace(/[^A-Z0-9]/g, '').length !== 6}
+                type="button"
+                className="phone-link-btn"
+                onClick={() => setShowManualCode((v) => !v)}
               >
-                {isSending ? 'Invio agli occhiali...' : 'Collega agli occhiali'}
+                {showManualCode
+                  ? 'Nascondi inserimento codice manuale'
+                  : 'Oppure inserisci un codice mostrato sugli occhiali'}
               </button>
-            </form>
+
+              {showManualCode && (
+                <form
+                  className="phone-manual-code-form"
+                  onSubmit={(e) => void handleSendToGlasses(e)}
+                >
+                  <input
+                    type="text"
+                    inputMode="text"
+                    autoCapitalize="characters"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    size={8}
+                    maxLength={7}
+                    value={pairCode}
+                    onChange={(e) => setPairCode(formatCodeInput(e.target.value))}
+                    placeholder="K4M-82P"
+                    className="phone-code-input"
+                    aria-label="Codice di 6 caratteri mostrato sugli occhiali"
+                  />
+                  <button
+                    type="submit"
+                    className="phone-btn secondary"
+                    disabled={
+                      isSending ||
+                      !accessToken ||
+                      pairCode.replace(/[^A-Z0-9]/g, '').length !== 6
+                    }
+                  >
+                    {isSending ? 'Invio agli occhiali...' : 'Invia codice agli occhiali'}
+                  </button>
+                </form>
+              )}
+            </section>
           </>
         )}
 

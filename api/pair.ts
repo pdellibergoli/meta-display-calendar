@@ -118,6 +118,44 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
         return;
       }
 
+      if (action === 'create_claim') {
+        const accessToken = typeof body.accessToken === 'string' ? body.accessToken.trim() : '';
+        if (!accessToken) {
+          res.status(400).json({ error: 'Token Google mancante. Accedi prima con Google.' });
+          return;
+        }
+
+        const selectedCalendarIds = Array.isArray(body.selectedCalendarIds)
+          ? body.selectedCalendarIds.filter((x): x is string => typeof x === 'string')
+          : [];
+
+        const code = generateCode();
+        await setPairingSession(
+          code,
+          {
+            status: 'completed',
+            createdAt: Date.now(),
+            accessToken,
+            expiresIn: typeof body.expiresIn === 'number' ? body.expiresIn : 3600,
+            refreshToken:
+              typeof body.refreshToken === 'string' && body.refreshToken.trim()
+                ? body.refreshToken.trim()
+                : undefined,
+            selectedCalendarIds,
+            userEmail: typeof body.userEmail === 'string' ? body.userEmail : undefined,
+          },
+          PENDING_TTL_SECONDS
+        );
+
+        res.status(200).json({
+          code,
+          formattedCode: formatCode(code),
+          expiresInSeconds: PENDING_TTL_SECONDS,
+          storageMode: getStorageMode(),
+        });
+        return;
+      }
+
       if (action === 'complete') {
         const code = normalizeCode(body.code);
         const accessToken = typeof body.accessToken === 'string' ? body.accessToken.trim() : '';

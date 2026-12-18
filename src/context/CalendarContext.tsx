@@ -38,7 +38,7 @@ import {
   storeRefreshToken,
   storeToken,
 } from '../services/googleCalendar';
-import { refreshGoogleAccessToken } from '../services/pairingService';
+import { pollPairingCode, refreshGoogleAccessToken } from '../services/pairingService';
 import { addDays, addMonths, startOfDay } from '../utils/dateUtils';
 
 export interface SmartphonePairingResult {
@@ -273,8 +273,51 @@ export const CalendarProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     [calendars, mode, refreshToken, resolveValidToken, selectedCalendarIds]
   );
 
-  // Initial load if returning from OAuth redirect, having a valid token, or having a refresh token
+  // Initial load:
+  // 1) If glasses scanned a QR code (?claim=XXXXXX), claim the one-time session immediately!
+  // 2) Otherwise load existing Google session if stored.
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const claimCode = params.get('claim')?.trim();
+
+    if (claimCode) {
+      params.delete('claim');
+      const nextQuery = params.toString();
+      window.history.replaceState(
+        null,
+        document.title,
+        `${window.location.pathname}${nextQuery ? `?${nextQuery}` : ''}${window.location.hash}`
+      );
+
+      setIsLoading(true);
+      void (async () => {
+        try {
+          const result = await pollPairingCode(claimCode);
+          if (result.status === 'completed' && result.accessToken) {
+            await completeSmartphonePairing({
+              accessToken: result.accessToken,
+              expiresIn: result.expiresIn,
+              refreshToken: result.refreshToken,
+              selectedCalendarIds: result.selectedCalendarIds,
+              userEmail: result.userEmail,
+            });
+            setActiveTab(0);
+          } else {
+            const msg = result.error || 'QR Code scaduto o già usato. Generane uno nuovo dal telefono.';
+            setError(msg);
+            Toast.show('QR Code scaduto', 'Generane uno nuovo dal telefono', circleInfoOutline);
+            setIsLoading(false);
+          }
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : 'Errore lettura QR Code';
+          setError(msg);
+          Toast.show(msg, undefined, circleInfoOutline);
+          setIsLoading(false);
+        }
+      })();
+      return;
+    }
+
     if ((accessToken || refreshToken) && mode === 'google') {
       void loadGoogleData(accessToken, selectedDate, true);
     }

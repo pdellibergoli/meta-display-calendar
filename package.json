@@ -11,12 +11,14 @@
   "dependencies": {
     "@wearables-ui-toolkit/icons": "^131.50.0",
     "@wearables-ui-toolkit/mrbd": "^131.50.0",
+    "qrcode": "^1.5.4",
     "react": "^19.2.7",
     "react-dom": "^19.2.7",
     "react-router-dom": "^7.17.0"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
+    "@types/qrcode": "^1.5.6",
     "@types/react": "^19.2.7",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^4.5.2",

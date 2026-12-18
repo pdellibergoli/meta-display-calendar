@@ -8,10 +8,10 @@ Web app nativa per gli occhiali **Meta Ray-Ban Display (600×600 HUD additivo)**
 - **Vista Giornaliera (`Giorno`)**: barra navigazione giorno, card **In corso / Prossimo impegno** in evidenza con conto alla rovescia live e lista cronologica degli appuntamenti con colore del calendario e icona Google Meet.
 - **Vista Settimanale (`Settimana`)**: fascia 7 giorni (Lun–Dom) con indicatori colorati per calendario e anteprima immediata degli impegni del giorno focalizzato.
 - **Vista Mensile (`Mese`)**: griglia mensile ad alto contrasto studiata per il display additivo 600×600, con indicatori colorati e barra di anteprima del giorno selezionato (premi `Enter` per aprire il giorno).
-- **Collegamento rapido da Smartphone (`/phone`)**:
-  - Sugli occhiali vai in **Calendari → Da Smartphone**: compare un codice grande di 6 caratteri (es. `K4M-82P`).
-  - Sul telefono apri `https://tua-app.vercel.app/phone`, fai **Accedi con Google** in 1 tap, scegli comodamente quali calendari del tuo profilo mostrare e inserisci il codice.
-  - Gli occhiali ricevono subito accesso e calendari scelti e si sincronizzano automaticamente (con **rinnovo automatico permanente** quando `GOOGLE_CLIENT_SECRET` è impostato su Vercel).
+- **Collegamento rapido con QR Code dallo Smartphone (`/phone`)**:
+  - Sul telefono apri `https://tua-app.vercel.app/phone`, fai **Accedi con Google** in 1 tap, scegli comodamente quali calendari del tuo profilo mostrare e premi **Genera QR Code per gli occhiali**.
+  - Inquadra il QR Code sul telefono con i **Meta Ray-Ban Display**: gli occhiali aprono l'app già collegata al tuo Google Calendar (il QR contiene solo un codice monouso da 5 minuti, mai il token Google).
+  - Supporta anche la modalità inversa (codice di 6 caratteri mostrato sugli occhiali in **Calendari → Da Smartphone**) e il **rinnovo automatico permanente** quando `GOOGLE_CLIENT_SECRET` è impostato su Vercel.
 
 ## Deploy su Vercel (con supporto multi-utente)
 

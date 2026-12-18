@@ -39,6 +39,34 @@ export async function createPairingCode(): Promise<CreatedPairingCode> {
   };
 }
 
+export async function createQrClaimSession(payload: {
+  accessToken: string;
+  expiresIn?: number;
+  refreshToken?: string;
+  selectedCalendarIds: string[];
+  userEmail?: string;
+}): Promise<CreatedPairingCode> {
+  const res = await fetch('/api/pair', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      action: 'create_claim',
+      ...payload,
+    }),
+  });
+
+  const data = (await res.json()) as Partial<CreatedPairingCode> & { error?: string };
+  if (!res.ok || !data.code) {
+    throw new Error(data.error || 'Impossibile generare il QR Code');
+  }
+  return {
+    code: data.code,
+    formattedCode: data.formattedCode || `${data.code.slice(0, 3)}-${data.code.slice(3)}`,
+    expiresInSeconds: data.expiresInSeconds ?? 300,
+    storageMode: data.storageMode === 'redis' ? 'redis' : 'memory',
+  };
+}
+
 export async function pollPairingCode(code: string): Promise<PairingPollResult> {
   const res = await fetch(`/api/pair?code=${encodeURIComponent(code)}`, {
     cache: 'no-store',
