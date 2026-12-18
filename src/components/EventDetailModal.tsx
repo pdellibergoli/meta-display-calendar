@@ -13,7 +13,6 @@ import {
   camcorderFilled,
   clockOutline,
   documentOutline,
-  globeOutline,
   mapLocationPinOutline,
 } from '@wearables-ui-toolkit/icons';
 import type { ModalListItem } from '@wearables-ui-toolkit/mrbd';
@@ -71,8 +70,6 @@ export const EventDetailModal: React.FC = () => {
     }
   }
 
-  const externalUrl = selectedEvent.meetingLink || selectedEvent.htmlLink;
-
   return (
     <div
       className="mrbd-modal-backdrop"
@@ -91,15 +88,6 @@ export const EventDetailModal: React.FC = () => {
         listItems={detailItems}
         buttons={
           <ButtonGroup alignment={ButtonGroupAlignment.CENTER}>
-            {externalUrl && (
-              <Button
-                title={selectedEvent.meetingLink ? 'Videochiamata' : 'Apri'}
-                alwaysShowText
-                icon={selectedEvent.meetingLink ? camcorderFilled : globeOutline}
-                iconTintColor={IconTintColor.ACCENT}
-                onClick={() => window.open(externalUrl, '_blank', 'noopener,noreferrer')}
-              />
-            )}
             <Button
               title="Indietro"
               alwaysShowText
