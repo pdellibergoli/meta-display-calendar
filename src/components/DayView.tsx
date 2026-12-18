@@ -197,18 +197,43 @@ export const DayView: React.FC = () => {
               </TextView>
 
               <div className="mrbd-spotlight-meta">
-                <span className="mrbd-inline-meta">
-                  <IconImage
-                    source={spotlightEvent.meetingLink ? camcorderFilled : mapLocationPinOutline}
-                    className="mrbd-tiny-icon"
-                  />
-                  <TextView textStyle={TextStyle.META2} textColor={TextColor.SECONDARY}>
-                    {spotlightEvent.location || spotlightEvent.calendarName}
-                  </TextView>
-                </span>
-                <TextView textStyle={TextStyle.META2} textColor={TextColor.PLACEHOLDER}>
-                  {spotlightEvent.calendarName}
-                </TextView>
+                {spotlightEvent.location || spotlightEvent.meetingLink ? (
+                  <>
+                    <span className="mrbd-inline-meta">
+                      <IconImage
+                        source={
+                          spotlightEvent.meetingLink ? camcorderFilled : mapLocationPinOutline
+                        }
+                        className="mrbd-tiny-icon"
+                      />
+                      <TextView
+                        textStyle={TextStyle.META2}
+                        textColor={TextColor.SECONDARY}
+                        className="mrbd-clamp-1"
+                      >
+                        {spotlightEvent.location || 'Videochiamata'}
+                      </TextView>
+                    </span>
+                    <TextView
+                      textStyle={TextStyle.META2}
+                      textColor={TextColor.PLACEHOLDER}
+                      className="mrbd-clamp-1 mrbd-spotlight-cal"
+                    >
+                      {spotlightEvent.calendarName}
+                    </TextView>
+                  </>
+                ) : (
+                  <span className="mrbd-inline-meta">
+                    <IconImage source={calendarOutline} className="mrbd-tiny-icon" />
+                    <TextView
+                      textStyle={TextStyle.META2}
+                      textColor={TextColor.SECONDARY}
+                      className="mrbd-clamp-1"
+                    >
+                      {spotlightEvent.calendarName}
+                    </TextView>
+                  </span>
+                )}
               </div>
             </Container>
           )}

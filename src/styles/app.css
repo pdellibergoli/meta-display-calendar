@@ -110,15 +110,26 @@ body,
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 12px;
   margin-top: 2px;
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
 }
 
 .mrbd-inline-meta {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  flex: 1 1 auto;
   min-width: 0;
+  overflow: hidden;
+}
+
+.mrbd-spotlight-cal {
+  flex: 0 1 42%;
+  min-width: 0;
+  text-align: right;
 }
 
 .mrbd-tiny-icon {
