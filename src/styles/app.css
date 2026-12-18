@@ -1,0 +1,481 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  background-color: var(--uit-color-background-window, #000000);
+  color: var(--uit-color-text-primary, #e4e6eb);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Native 600x600 glasses full-bleed container */
+.mrbd-glasses-native-root {
+  width: 100%;
+  height: 100%;
+  position: relative;
+  overflow: hidden;
+  background-color: var(--uit-color-background-window, #000000);
+}
+
+/* Main calendar shell inside MRBD App */
+.mrbd-calendar-shell {
+  width: 100%;
+  height: 100%;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background-color: var(--uit-color-background-window, #000000);
+}
+
+/* Each tab page inside SubNavigationPager */
+.mrbd-tab-page {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: 86px 20px 16px 20px;
+  gap: 10px;
+  overflow: hidden;
+}
+
+.mrbd-month-page {
+  gap: 8px;
+  padding-bottom: 14px;
+}
+
+/* Top date navigation bar (Prev | Current Label | Next) */
+.mrbd-date-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  flex-shrink: 0;
+}
+
+.mrbd-nav-icon {
+  width: 22px;
+  height: 22px;
+  color: var(--uit-color-icon-primary, #e4e6eb);
+}
+
+/* Status chips row in DayView */
+.mrbd-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+/* Scrollable vertical agenda */
+.mrbd-agenda-list {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+}
+
+/* Spotlight next/ongoing card */
+.mrbd-spotlight-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.mrbd-spotlight-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.mrbd-color-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 9999px;
+  flex-shrink: 0;
+  box-shadow: 0 0 8px currentColor;
+}
+
+.mrbd-spotlight-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.mrbd-inline-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.mrbd-tiny-icon {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  color: var(--uit-color-icon-secondary, #a8b0bc);
+}
+
+.mrbd-clamp-1 {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Empty states */
+.mrbd-empty-state {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 8px;
+  padding: 20px;
+}
+
+.mrbd-empty-state.compact {
+  padding: 12px;
+}
+
+.mrbd-empty-icon {
+  width: 44px;
+  height: 44px;
+  color: var(--uit-color-icon-secondary, #8c95a3);
+  margin-bottom: 4px;
+}
+
+.mrbd-empty-icon-sm {
+  width: 30px;
+  height: 30px;
+  color: var(--uit-color-icon-secondary, #8c95a3);
+}
+
+.mrbd-footer-note {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px 0 4px;
+}
+
+/* Week View 7-day strip */
+.mrbd-week-strip {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+  width: 100%;
+  flex-shrink: 0;
+}
+
+.mrbd-week-daynum {
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  color: #e4e6eb;
+}
+
+.mrbd-week-daynum.is-today {
+  color: var(--uit-color-accent-blue, #4ea4ff);
+}
+
+.mrbd-week-daynum.is-selected {
+  color: #ffffff;
+}
+
+.mrbd-week-subheader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 4px 0;
+  flex-shrink: 0;
+}
+
+/* Colored calendar event dots */
+.mrbd-dots-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 7px;
+}
+
+.mrbd-dots-row.compact {
+  gap: 2px;
+  min-height: 5px;
+}
+
+.mrbd-mini-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+}
+
+.mrbd-mini-dot.is-empty {
+  opacity: 0;
+}
+
+.mrbd-micro-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 9999px;
+}
+
+/* Month View Grid */
+.mrbd-month-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 5px;
+  flex-shrink: 0;
+  padding: 0 2px;
+}
+
+.mrbd-month-weekday {
+  text-align: center;
+}
+
+.mrbd-month-grid {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 5px;
+  width: 100%;
+}
+
+.mrbd-month-num {
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: #e2e6ec;
+}
+
+.mrbd-month-num.is-today {
+  color: var(--uit-color-accent-blue, #4ea4ff);
+  font-weight: 800;
+}
+
+.mrbd-month-footer-left {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.mrbd-month-footer-count {
+  width: 32px;
+  height: 32px;
+  border-radius: 9999px;
+  background: rgba(78, 164, 255, 0.14);
+  border: 1px solid rgba(78, 164, 255, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+/* Calendars & Google Sync View */
+.mrbd-sync-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.mrbd-sync-title-block {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.mrbd-section-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 6px 4px 2px;
+}
+
+.mrbd-error-banner {
+  background: rgba(255, 92, 92, 0.16);
+  border: 1px solid rgba(255, 92, 92, 0.45);
+  border-radius: 12px;
+  padding: 8px 12px;
+}
+
+/* Event Detail Modal Backdrop */
+.mrbd-modal-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  background: rgba(0, 0, 0, 0.88);
+  backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+}
+
+/* =========================================================
+   Desktop 600x600 Meta Ray-Ban Display Simulator Frame
+   (Only active when viewport > 680x680; zero overhead on glasses)
+   ========================================================= */
+.sim-shell {
+  width: 100%;
+  height: 100%;
+  background: radial-gradient(circle at 50% 0%, #141923 0%, #07090d 72%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 16px;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+.sim-top-bar {
+  width: 616px;
+  max-width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.sim-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sim-led {
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background: #3b9eff;
+  box-shadow: 0 0 10px #3b9eff;
+}
+
+.sim-brand-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: #e4e8f0;
+  letter-spacing: 0.01em;
+}
+
+.sim-badge {
+  font-size: 11px;
+  font-weight: 600;
+  color: #93a1b5;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 9999px;
+  padding: 2px 9px;
+}
+
+.sim-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sim-pill-btn {
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.06);
+  color: #d6dce6;
+  font-size: 12px;
+  font-weight: 500;
+  padding: 6px 12px;
+  border-radius: 9999px;
+  cursor: pointer;
+  transition: background 160ms ease, border-color 160ms ease, color 160ms ease;
+}
+
+.sim-pill-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.sim-pill-btn.is-active {
+  border-color: rgba(59, 158, 255, 0.65);
+  background: rgba(59, 158, 255, 0.18);
+  color: #8cc8ff;
+}
+
+.sim-device-bezel {
+  position: relative;
+  width: 616px;
+  height: 616px;
+  padding: 8px;
+  border-radius: 38px;
+  background: linear-gradient(145deg, #252b36 0%, #101319 55%, #1c222c 100%);
+  box-shadow:
+    0 30px 70px rgba(0, 0, 0, 0.72),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+}
+
+.sim-ar-backdrop {
+  position: absolute;
+  inset: 8px;
+  border-radius: 30px;
+  background:
+    radial-gradient(circle at 22% 18%, rgba(120, 175, 255, 0.28), transparent 46%),
+    radial-gradient(circle at 80% 78%, rgba(255, 196, 130, 0.22), transparent 50%),
+    linear-gradient(135deg, #253344 0%, #1d2633 48%, #2a2420 100%);
+  filter: blur(2px);
+  pointer-events: none;
+}
+
+.sim-viewport {
+  position: relative;
+  width: 600px;
+  height: 600px;
+  border-radius: 30px;
+  overflow: hidden;
+  background: #000000;
+  transform: translateZ(0);
+}
+
+/* Simulates additive light optics where pure black pixels become transparent over the real world */
+.sim-viewport.is-additive {
+  mix-blend-mode: screen;
+}
+
+.sim-hints {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 18px;
+  font-size: 12px;
+  color: #8c97a8;
+}
+
+.sim-hints kbd {
+  display: inline-block;
+  padding: 2px 6px;
+  font-size: 11px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: #d6deea;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 6px;
+  margin-right: 2px;
+}

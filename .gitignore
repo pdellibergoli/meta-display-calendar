@@ -1,0 +1,19 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+dist-ssr/
+
+# Local environment secrets (never commit Google Client ID / secrets)
+.env
+.env.local
+.env.*.local
+
+# Editor & OS files
+.DS_Store
+*.local
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.log
